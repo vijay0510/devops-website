@@ -386,11 +386,164 @@
         height: 160px;
     }
 }
+
+    /* Authentication screens */
+    .auth-shell {
+      max-width: 460px;
+      margin: 7vh auto;
+      padding: 20px;
+    }
+
+    .auth-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.25);
+    }
+
+    .auth-card h1 {
+      margin-bottom: 8px;
+    }
+
+    .auth-form {
+      display: grid;
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .auth-form label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .auth-form input {
+      width: 100%;
+      padding: 12px;
+      color: var(--text);
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .auth-form button {
+      padding: 12px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #08111f;
+      font-weight: 700;
+    }
+
+    .auth-message {
+      margin-top: 14px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .auth-message.error { color: var(--red); }
+    .auth-message.success { color: var(--green); }
+
+    .account-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .account-controls button {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel2);
+      color: var(--text);
+    }
+
+    @media (max-width: 600px) {
+      .auth-shell { margin: 3vh auto; padding: 14px; }
+      .auth-card { padding: 20px; }
+    }
+
+
+    body.role-read-only #userForm,
+    body.role-read-only #imageUploadForm,
+    body.role-read-only #updateProfileBtn,
+    body.role-read-only .btn-danger {
+      display: none !important;
+    }
+
   </style>
 </head>
 
 <body>
-  <header class="sidebar">
+
+  <!-- Authentication interface -->
+  <section id="authShell" class="auth-shell">
+    <div class="auth-card">
+      <div class="brand">Devops<span>Dashboard</span></div>
+      <p class="muted">Secure account access</p>
+
+      <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
+
+      <form id="loginForm" class="auth-form">
+        <h1>Login</h1>
+        <label>
+          Email address
+          <input id="loginEmail" type="email" autocomplete="username" required maxlength="254">
+        </label>
+        <label>
+          Password
+          <input id="loginPassword" type="password" autocomplete="current-password" required maxlength="128">
+        </label>
+        <button type="submit" id="loginButton">Login</button>
+      </form>
+
+      <form id="setupForm" class="auth-form hidden">
+        <h1>Initial Super Admin Setup</h1>
+        <p class="muted">Create the first Super Admin account. This setup is available only once.</p>
+        <label>
+          Super Admin name
+          <input id="setupName" type="text" autocomplete="name" required maxlength="100">
+        </label>
+        <label>
+          Email address
+          <input id="setupEmail" type="email" autocomplete="email" required maxlength="254">
+        </label>
+        <label>
+          Password (12–128 characters)
+          <input id="setupPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+        </label>
+        <label>
+          Setup authorization key
+          <input id="setupKey" type="password" autocomplete="off" required>
+        </label>
+        <button type="submit" id="setupButton">Create Super Admin</button>
+      </form>
+
+      <form id="changePasswordForm" class="auth-form hidden">
+        <h1>Change your password</h1>
+        <p class="muted">You must replace your temporary password before accessing the dashboard.</p>
+        <label>
+          Current password
+          <input id="currentPassword" type="password" autocomplete="current-password" required maxlength="128">
+        </label>
+        <label>
+          New password (12–128 characters)
+          <input id="newPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+        </label>
+        <label>
+          Confirm new password
+          <input id="confirmPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+        </label>
+        <button type="submit" id="changePasswordButton">Change password</button>
+      </form>
+    </div>
+  </section>
+
+
+  <header id="dashboardHeader" class="sidebar hidden">
     <div>
       <div class="brand">Devops<span>Dashboard</span></div>
       <div class="subtitle">AWS EC2 · Node.js · PostgreSQL</div>
@@ -400,9 +553,14 @@
       <span id="statusDot" class="dot"></span>
       <span id="apiStatus">Checking API...</span>
     </div>
+
+    <div id="accountControls" class="account-controls hidden">
+      <span id="accountLabel"></span>
+      <button type="button" id="logoutBtn">Logout</button>
+    </div>
   </header>
 
-  <main>
+  <main id="dashboardMain" class="hidden">
     <section class="topbar">
       <div>
        <h1>User Management</h1>
@@ -417,7 +575,9 @@
   <button class="btn" id="imagesBtn" type="button">
     Images
   </button>
-
+<button class="btn hidden" id="accountManagementBtn" type="button">
+  Account Management
+</button>
   <button class="btn" id="refreshBtn" type="button">
     ↻ Refresh data
   </button>
@@ -542,16 +702,20 @@
         </div>
 
 <div class="panel" style="margin-bottom:24px">
-  <!--
   <h2>Upload Image</h2>
 
   <form id="imageUploadForm">
 
     <div class="form-group">
-      <label for="imageUser">Select User</label>
-      <select id="imageUser" required>
-        <option value="">Select a user</option>
-      </select>
+      <label for="imageName">Image Name</label>
+      <input
+        type="text"
+        id="imageName"
+        name="imageName"
+        maxlength="255"
+        placeholder="Enter image name"
+        required
+      >
     </div>
 
     <div class="form-group">
@@ -581,7 +745,6 @@
     aria-live="polite"
   ></div>
 </div>
--->
 
         <div id="galleryGrid" class="gallery-grid">
           <div class="gallery-empty">
@@ -595,6 +758,40 @@
     <footer class="footer">
       CloudPanel · Hosted on AWS EC2 · Nginx + Express + PostgreSQL
     </footer>
+<!-- Super Admin Account Management -->
+<section id="accountManagementSection" class="hidden">
+  <div class="card">
+    <h2>Super Admin - Account Management</h2>
+    <p class="muted">Create and manage Admin and Normal User accounts.</p>
+
+    <h3>Create Account</h3>
+
+    <form id="createAccountForm">
+      <label for="newAccountName">Name</label>
+      <input id="newAccountName" required>
+
+      <label for="newAccountEmail">Email</label>
+      <input id="newAccountEmail" type="email" required>
+
+      <label for="newAccountRole">Role</label>
+      <select id="newAccountRole" required>
+        <option value="admin">Admin</option>
+        <option value="user">Normal User</option>
+      </select>
+
+      <button class="btn" type="submit">Create Account</button>
+    </form>
+
+    <div id="accountManagementMessage"></div>
+
+    <h3>Existing Accounts</h3>
+    <button class="btn" id="refreshAccountsBtn" type="button">
+      Refresh Accounts
+    </button>
+
+    <div id="accountsList">No accounts loaded yet.</div>
+  </div>
+</section>
   </main>
 
   <!-- Profile Image Preview Modal -->
@@ -636,6 +833,43 @@
 
     const $ = id => document.getElementById(id);
 
+    // Authentication and CSRF support
+    let csrfToken = null;
+
+    async function refreshCsrfToken() {
+      const response = await fetch('/api/auth/csrf-token', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+
+      if (!response.ok) {
+        throw new Error('Unable to initialize security token');
+      }
+
+      const data = await response.json();
+      csrfToken = data.csrfToken;
+      return csrfToken;
+    }
+
+    async function apiFetch(url, options = {}) {
+      const method = (options.method || 'GET').toUpperCase();
+      const headers = new Headers(options.headers || {});
+
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+        if (!csrfToken) {
+          await refreshCsrfToken();
+        }
+
+        headers.set('X-CSRF-Token', csrfToken);
+      }
+
+      return fetch(url, {
+        ...options,
+        headers,
+        credentials: 'same-origin'
+      });
+    }
+
     function showMessage(id, text, type = '') {
       const element = $(id);
       element.textContent = text;
@@ -651,7 +885,7 @@
     }
 
     async function request(url, options = {}) {
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         ...options,
         headers: {
           ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -696,12 +930,12 @@ function renderUsers() {
     return;
   }
 
-  for (const user of filtered) {
+  filtered.forEach((user, index) => {
     const row = document.createElement('tr');
 
     const id = document.createElement('td');
     id.className = 'user-id';
-    id.textContent = user.id;
+    id.textContent = index + 1;
 
     const name = document.createElement('td');
 
@@ -741,17 +975,24 @@ function renderUsers() {
     email.textContent = user.email;
 
     const action = document.createElement('td');
-    const button = document.createElement('button');
 
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.className = 'btn';
+    editButton.textContent = 'Edit';
+    editButton.style.marginRight = '8px';
+    editButton.addEventListener('click', () => editUser(user));
+
+    const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-danger';
     button.textContent = 'Delete';
     button.addEventListener('click', () => deleteUser(user.id, button));
 
-    action.appendChild(button);
+    action.append(editButton, button);
     row.append(id, name, email, action);
     tbody.appendChild(row);
-  }
+  });
 }
     async function loadUsers() {
       $('refreshBtn').disabled = true;
@@ -793,6 +1034,34 @@ function renderUsers() {
         showMessage('listMessage', error.message, 'error');
       } finally {
         $('refreshBtn').disabled = false;
+      }
+    }
+
+    async function editUser(user) {
+      const name = prompt('Enter updated name:', user.name);
+      if (name === null) return;
+
+      const email = prompt('Enter updated email:', user.email);
+      if (email === null) return;
+
+      if (!name.trim() || !email.trim()) {
+        showMessage('listMessage', 'Name and email cannot be empty.', 'error');
+        return;
+      }
+
+      try {
+        await request(`${API}/${encodeURIComponent(user.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim()
+          })
+        });
+
+        showMessage('listMessage', `User #${user.id} updated successfully.`, 'success');
+        await loadUsers();
+      } catch (error) {
+        showMessage('listMessage', `Update failed: ${error.message}`, 'error');
       }
     }
 
@@ -840,7 +1109,7 @@ function renderUsers() {
   showMessage('formMessage', 'Saving user...');
 
   try {
-    const response = await fetch(API, {
+    const response = await apiFetch(API, {
       method: 'POST',
       body: formData
     });
@@ -904,7 +1173,7 @@ async function loadImages() {
   galleryGrid.innerHTML = 'Loading images...';
 
   try {
-    const response = await fetch('/api/images');
+    const response = await apiFetch('/api/images');
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -956,9 +1225,9 @@ img.loading = 'lazy';
 
       const title = document.createElement('h3');
 
-title.textContent = image.type === 'profile'
+title.textContent = image.type === "profile"
   ? `${image.username} (Profile Photo)`
-  : image.username;
+  : (image.image_name || image.username);
 
       const email = document.createElement('p');
       email.textContent = image.email;
@@ -981,7 +1250,7 @@ if (image.type === 'gallery') {
         deleteBtn.disabled = true;
 
         try {
-            const response = await fetch(`/api/images/${image.id}`, {
+            const response = await apiFetch(`/api/images/${image.id}`, {
                 method: 'DELETE'
             });
 
@@ -1011,95 +1280,138 @@ galleryGrid.appendChild(card);
   }
 }
 
-// // Upload image
-// $('imageUploadForm').addEventListener('submit', async event => {
-//   event.preventDefault();
+// Upload image with custom image name
+$('imageUploadForm').addEventListener('submit', async event => {
+  event.preventDefault();
 
-//   const userId = $('imageUser').value;
-//   const file = $('imageFile').files[0];
+  const imageName = $('imageName').value.trim();
+  const file = $('imageFile').files[0];
 
-//   if (!userId || !file) {
-//     showMessage(
-//       'imageUploadMessage',
-//       'Select a user and an image.',
-//       'error'
-//     );
-//     return;
-//   }
+  if (!imageName || !file) {
+    showMessage(
+      'imageUploadMessage',
+      'Enter an image name and select an image.',
+      'error'
+    );
+    return;
+  }
 
-//   const formData = new FormData();
-//   formData.append('userId', userId);
-//   formData.append('image', file);
+  const formData = new FormData();
+  formData.append('imageName', imageName);
+  formData.append('image', file);
 
-//   const button = $('uploadImageBtn');
-//   button.disabled = true;
+  const button = $('uploadImageBtn');
+  button.disabled = true;
 
-//   showMessage('imageUploadMessage', 'Uploading image...');
+  showMessage('imageUploadMessage', 'Uploading image...');
 
-//   try {
-//     const response = await fetch('/api/images', {
-//       method: 'POST',
-//       body: formData
-//     });
+  try {
+    const response = await apiFetch('/api/images', {
+      method: 'POST',
+      body: formData
+    });
 
-//     const result = await response.json();
+    const result = await response.json();
 
-//     if (!response.ok) {
-//       throw new Error(result.error || 'Upload failed');
-//     }
+    if (!response.ok) {
+      throw new Error(result.error || 'Upload failed');
+    }
 
-//     showMessage(
-//       'imageUploadMessage',
-//       'Image uploaded successfully!',
-//       'success'
-//     );
+    showMessage(
+      'imageUploadMessage',
+      'Image uploaded successfully!',
+      'success'
+    );
 
-//     $('imageUploadForm').reset();
+    $('imageUploadForm').reset();
 
-//     await loadImages();
+    await loadImages();
 
-//   } catch (error) {
-//     showMessage(
-//       'imageUploadMessage',
-//       error.message,
-//       'error'
-//     );
-//   } finally {
-//     button.disabled = false;
-//   }
-// });
+  } catch (error) {
+    console.error('Image upload error:', error);
+
+    showMessage(
+      'imageUploadMessage',
+      error.message,
+      'error'
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
 
 
     // Dashboard navigation
     const userSections = document.querySelectorAll('.stats, .content');
     const gallery = $('imageGallery');
 
-    function showDashboardView(view) {
-      const showImages = view === 'images';
+const accountsSection = $('accountManagementSection');
 
-      userSections.forEach(section => {
-        section.classList.toggle('hidden', showImages);
-      });
+function showDashboardView(view) {
+  const showImages = view === 'images';
+  const showAccounts = view === 'accounts';
 
-      gallery.classList.toggle('hidden', !showImages);
+  userSections.forEach(section => {
+    section.classList.toggle('hidden', showImages || showAccounts);
+  });
 
-      document.querySelector('.topbar h1').textContent =
-        showImages ? 'Image Gallery' : 'User Management';
+  gallery.classList.toggle('hidden', !showImages);
+  accountsSection.classList.toggle('hidden', !showAccounts);
 
-      document.querySelector('.topbar .muted').textContent =
-        showImages
-          ? 'View images stored in Amazon S3.'
-          : 'Manage your users from one dashboard.';
-    }
+  document.querySelector('.topbar h1').textContent =
+    showImages ? 'Image Gallery' :
+    showAccounts ? 'Account Management' : 'User Management';
 
-    $('imagesBtn').addEventListener('click', () => {
-  showDashboardView('images');
-  loadImageUsers();
-  loadImages();
+  document.querySelector('.topbar .muted').textContent =
+    showImages ? 'View images stored in Amazon S3.' :
+    showAccounts ? 'Manage Admin and Normal User accounts.' :
+    'Manage your users from one dashboard.';
+}
+function navigateDashboardView(view, updateUrl = true) {
+  const paths = {
+    users: '/users',
+    images: '/images',
+    accounts: '/accounts'
+  };
+
+  if (updateUrl && paths[view]) {
+    history.pushState({ view }, '', paths[view]);
+  }
+
+  showDashboardView(view);
+
+  if (view === 'images') {
+    loadImageUsers();
+    loadImages();
+  }
+
+  if (view === 'accounts') {
+    loadManagedAccounts();
+  }
+}
+
+$('imagesBtn').addEventListener('click', () => {
+  navigateDashboardView('images');
 });
-    $('usersBtn').addEventListener('click', () => {
-      showDashboardView('users');
-    });
+
+$('usersBtn').addEventListener('click', () => {
+  navigateDashboardView('users');
+});
+
+window.addEventListener('popstate', () => {
+  const view = {
+    '/users': 'users',
+    '/images': 'images',
+    '/accounts': 'accounts'
+  }[window.location.pathname] || 'users';
+
+  if (view === 'accounts' && currentAccount?.role !== 'super_admin') {
+    navigateDashboardView('users');
+    return;
+  }
+
+  navigateDashboardView(view, false);
+});
 
 $('refreshImagesBtn').addEventListener('click', loadImages);
 
@@ -1153,7 +1465,7 @@ $('updateProfileFile').addEventListener('change', async event => {
   button.textContent = 'Uploading...';
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `/api/users/${selectedProfileUserId}/profile`,
       {
         method: 'PUT',
@@ -1185,8 +1497,453 @@ $('updateProfileFile').addEventListener('change', async event => {
   }
 });
 
-// Initialize dashboard
-loadUsers();
+
+// Super Admin account management
+
+async function loadManagedAccounts() {
+  const container = $('accountsList');
+  container.textContent = 'Loading accounts...';
+
+  try {
+    const response = await apiFetch('/api/auth/admin/accounts');
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Unable to load accounts');
+    }
+
+    container.replaceChildren();
+
+    data.accounts.forEach(account => {
+      const item = document.createElement('div');
+      item.className = 'card';
+
+      const details = document.createElement('p');
+      details.textContent =
+        `${account.name} | ${account.email} | ${account.role} | ` +
+        (account.is_active ? 'Active' : 'Inactive');
+
+      item.appendChild(details);
+
+      if (account.role !== 'super_admin') {
+        const roleSelect = document.createElement('select');
+
+        ['admin', 'user'].forEach(role => {
+          const option = document.createElement('option');
+          option.value = role;
+          option.textContent = role === 'user' ? 'Normal User' : 'Admin';
+          option.selected = account.role === role;
+          roleSelect.appendChild(option);
+        });
+
+        const updateRoleBtn = document.createElement('button');
+        updateRoleBtn.type = 'button';
+        updateRoleBtn.textContent = 'Update Role';
+
+        updateRoleBtn.addEventListener('click', async () => {
+          updateRoleBtn.disabled = true;
+          try {
+            await updateManagedAccount(account.id, {
+              role: roleSelect.value
+            });
+          } catch (error) {
+            $('accountManagementMessage').textContent = error.message;
+          } finally {
+            updateRoleBtn.disabled = false;
+          }
+        });
+
+        const statusBtn = document.createElement('button');
+        statusBtn.type = 'button';
+        statusBtn.textContent =
+          account.is_active ? 'Deactivate' : 'Activate';
+
+        statusBtn.addEventListener('click', async () => {
+          statusBtn.disabled = true;
+          try {
+            await updateManagedAccount(account.id, {
+              isActive: !account.is_active
+            });
+          } catch (error) {
+            $('accountManagementMessage').textContent = error.message;
+          } finally {
+            statusBtn.disabled = false;
+          }
+        });
+
+        item.append(roleSelect, updateRoleBtn, statusBtn);
+      }
+
+      container.appendChild(item);
+    });
+
+    if (!data.accounts.length) {
+      container.textContent = 'No accounts found.';
+    }
+  } catch (error) {
+    container.textContent = error.message;
+  }
+}
+
+async function updateManagedAccount(id, changes) {
+  const response = await apiFetch(`/api/auth/admin/accounts/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes)
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Account update failed');
+  }
+
+  $('accountManagementMessage').textContent = data.message;
+  await loadManagedAccounts();
+}
+
+$('createAccountForm').addEventListener('submit', async event => {
+  event.preventDefault();
+
+  if (currentAccount?.role !== 'super_admin') {
+    return;
+  }
+
+  const button = event.submitter;
+  button.disabled = true;
+
+  try {
+    const response = await apiFetch('/api/auth/admin/accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: $('newAccountName').value.trim(),
+        email: $('newAccountEmail').value.trim(),
+        role: $('newAccountRole').value
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Account creation failed');
+    }
+
+    $('accountManagementMessage').textContent =
+      `Account created. Temporary password: ${data.temporaryPassword}`;
+
+    $('createAccountForm').reset();
+    await loadManagedAccounts();
+
+  } catch (error) {
+    $('accountManagementMessage').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('refreshAccountsBtn').addEventListener('click', loadManagedAccounts);
+$('accountManagementBtn').addEventListener('click', () => {
+  if (currentAccount?.role !== 'super_admin') return;
+
+  navigateDashboardView('accounts');
+});
+
+// Authentication and dashboard control
+let currentAccount = null;
+
+function showAuthMessage(message, type = '') {
+  const element = $('authMessage');
+  element.textContent = message;
+  element.className = 'auth-message' + (type ? ' ' + type : '');
+}
+
+function showAuthPanel(panelId) {
+  ['loginForm', 'setupForm', 'changePasswordForm'].forEach(id => {
+    $(id).classList.toggle('hidden', id !== panelId);
+  });
+  showAuthMessage('');
+}
+
+function showDashboard(account) {
+  currentAccount = account;
+
+  $('authShell').classList.add('hidden');
+  $('dashboardHeader').classList.remove('hidden');
+  $('dashboardMain').classList.remove('hidden');
+  $('accountControls').classList.remove('hidden');
+
+  // Show Account Management only to Super Admin
+  $('accountManagementBtn').classList.toggle(
+    'hidden',
+    account.role !== 'super_admin'
+  );
+
+  $('accountLabel').textContent =
+    `${account.name} (${account.role.replace('_', ' ')})`;
+
+  // Normal Users have read-only dashboard access.
+  const readOnly = account.role === 'user';
+  document.body.classList.toggle('role-read-only', readOnly);
+
+  loadUsers().catch(error => {
+    console.error('Dashboard initialization error:', error);
+    setApiStatus(false);
+  });
+}
+
+function showLoginScreen(message = '') {
+  currentAccount = null;
+  document.body.classList.remove('role-read-only');
+
+  $('dashboardHeader').classList.add('hidden');
+  $('dashboardMain').classList.add('hidden');
+  $('accountControls').classList.add('hidden');
+  $('accountManagementBtn').classList.add('hidden');
+  $('authShell').classList.remove('hidden');
+
+  showAuthPanel('loginForm');
+  if (message) showAuthMessage(message);
+}
+
+function setAuthenticationTransport() {
+  const httpsReady = window.location.protocol === 'https:';
+
+  ['loginButton', 'setupButton', 'changePasswordButton'].forEach(id => {
+    $(id).disabled = !httpsReady;
+  });
+
+  if (!httpsReady) {
+    showAuthMessage(
+      'Login and account setup are disabled until HTTPS is enabled. ' +
+      'Your authentication cookie requires a secure HTTPS connection.',
+      'error'
+    );
+  }
+
+  return httpsReady;
+}
+
+// Initial Super Admin setup
+$('setupForm').addEventListener('submit', async event => {
+  event.preventDefault();
+
+  if (!setAuthenticationTransport()) return;
+
+  const button = $('setupButton');
+  button.disabled = true;
+
+  try {
+    const response = await apiFetch('/api/auth/register-super-admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: $('setupName').value.trim(),
+        email: $('setupEmail').value.trim(),
+        password: $('setupPassword').value,
+        setupKey: $('setupKey').value
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Super Admin setup failed');
+    }
+
+    $('setupForm').reset();
+    showAuthPanel('loginForm');
+    showAuthMessage(data.message || 'Setup completed. Please log in.', 'success');
+  } catch (error) {
+    showAuthMessage(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    setAuthenticationTransport();
+  }
+});
+
+// Login
+$('loginForm').addEventListener('submit', async event => {
+  event.preventDefault();
+
+  if (!setAuthenticationTransport()) return;
+
+  const button = $('loginButton');
+  button.disabled = true;
+
+  try {
+    const response = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: $('loginEmail').value.trim(),
+        password: $('loginPassword').value
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Login failed');
+    }
+
+    // Login regenerates the session and CSRF token.
+    csrfToken = data.csrfToken;
+    $('loginForm').reset();
+
+    currentAccount = data.account;
+
+    if (data.account.mustChangePassword) {
+      $('authShell').classList.remove('hidden');
+      $('dashboardHeader').classList.add('hidden');
+      $('dashboardMain').classList.add('hidden');
+      $('accountControls').classList.add('hidden');
+      showAuthPanel('changePasswordForm');
+      showAuthMessage('Please change your temporary password before continuing.');
+    } else {
+      showDashboard(data.account);
+    }
+  } catch (error) {
+    showAuthMessage(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    setAuthenticationTransport();
+  }
+});
+
+// Mandatory password change
+$('changePasswordForm').addEventListener('submit', async event => {
+  event.preventDefault();
+
+  if (!setAuthenticationTransport()) return;
+
+  const currentPassword = $('currentPassword').value;
+  const newPassword = $('newPassword').value;
+  const confirmPassword = $('confirmPassword').value;
+
+  if (newPassword !== confirmPassword) {
+    showAuthMessage('The new passwords do not match.', 'error');
+    return;
+  }
+
+  if (newPassword.length < 12 || newPassword.length > 128) {
+    showAuthMessage('New password must contain 12–128 characters.', 'error');
+    return;
+  }
+
+  const button = $('changePasswordButton');
+  button.disabled = true;
+
+  try {
+    const response = await apiFetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Password change failed');
+    }
+
+    $('changePasswordForm').reset();
+
+    if (currentAccount) {
+      currentAccount.mustChangePassword = false;
+      showDashboard(currentAccount);
+    }
+  } catch (error) {
+    showAuthMessage(error.message, 'error');
+  } finally {
+    button.disabled = false;
+    setAuthenticationTransport();
+  }
+});
+
+// Logout
+$('logoutBtn').addEventListener('click', async () => {
+  if (!setAuthenticationTransport()) return;
+
+  const button = $('logoutBtn');
+  button.disabled = true;
+
+  try {
+    const response = await apiFetch('/api/auth/logout', {
+      method: 'POST'
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Logout failed');
+    }
+
+    csrfToken = null;
+    await refreshCsrfToken();
+    showLoginScreen('You have been logged out.');
+  } catch (error) {
+    showAuthMessage(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// Check setup status and existing login session on page load.
+async function initializeAuthentication() {
+  const httpsReady = setAuthenticationTransport();
+
+  try {
+    await refreshCsrfToken();
+
+    const setupResponse = await fetch('/api/auth/setup-status', {
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+
+    const setupData = await setupResponse.json();
+
+    if (!setupResponse.ok) {
+      throw new Error(setupData.error || 'Unable to check setup status');
+    }
+
+    if (setupData.setupRequired) {
+      $('authShell').classList.remove('hidden');
+      showAuthPanel('setupForm');
+
+      if (!httpsReady) setAuthenticationTransport();
+      return;
+    }
+
+    const meResponse = await fetch('/api/auth/me', {
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+
+    if (meResponse.ok) {
+      const data = await meResponse.json();
+
+      if (data.account.mustChangePassword) {
+        $('authShell').classList.remove('hidden');
+        showAuthPanel('changePasswordForm');
+        showAuthMessage('Please change your password to continue.');
+      } else {
+        showDashboard(data.account);
+      }
+    } else {
+      showLoginScreen();
+    }
+
+    if (!httpsReady) setAuthenticationTransport();
+  } catch (error) {
+    showLoginScreen('Authentication service error: ' + error.message);
+    setAuthenticationTransport();
+  }
+}
+
+// Start with authentication, never load dashboard data before login.
+initializeAuthentication();
+
 </script>
 </div>
 </body>

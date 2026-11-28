@@ -17,3 +17,6 @@ ec2-trust-policy.json
 *.profile-backup
 *.before-profile-ui
 nodesource_setup.sh
+
+# Private backend secrets
+backend/.env
