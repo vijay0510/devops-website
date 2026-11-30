@@ -2,7 +2,7 @@ name: Website CI pipeline
 on:
   push:
      branches:
-       -ci-cd-setup 
+       - ci-cd-setup 
 
 jobs:
   test:
@@ -12,7 +12,7 @@ jobs:
       - name: checkout
         uses: actions/checkout@v4
       - name: setup node.jobs
-        uses: action/setup-node@v4
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: install dependencies
